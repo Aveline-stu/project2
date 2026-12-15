@@ -57,23 +57,37 @@ def plot_boundary_3d(ax, model, X, y):
 def plot_probability_3d(ax, model, X, y):
     # TODO D: sample a 3D grid and show a class probability with a fixed scale.
     # Supplement the volume with slices if helpful. Label all three features.
-    # 绘制样本点
+    # 绘制原始观测样本
     ax.scatter(X[:, 0], X[:, 1], X[:, 2], c=y, s=40, edgecolor="k", cmap="RdYlBu")
 
-    x_min, x_max = X[:, 0].min() - 1, X[:, 0].max() + 1
-    y_min, y_max = X[:, 1].min() - 1, X[:, 1].max() + 1
-    xx, yy = np.meshgrid(np.linspace(x_min, x_max, 30),
-                         np.linspace(y_min, y_max, 30))
+    # 构建11 ×15 ×11 的三维探测网格 probes
+    x0_min, x0_max = X[:, 0].min() - 1, X[:, 0].max() + 1
+    x1_min, x1_max = X[:, 1].min() - 1, X[:, 1].max() + 1
+    x2_min, x2_max = X[:, 2].min() - 1, X[:, 2].max() + 1
 
-    # 逻辑回归0.5概率分界曲面
-    w = model.coef_[0]
-    b = model.intercept_[0]
-    zz = (-w[0] * xx - w[1] * yy - b) / w[2]
+    g0 = np.linspace(x0_min, x0_max, 11)
+    g1 = np.linspace(x1_min, x1_max, 15)
+    g2 = np.linspace(x2_min, x2_max, 11)
 
-    ax.plot_surface(xx, yy, zz, alpha=0.4, cmap="coolwarm")
+    xx, yy, zz = np.meshgrid(g0, g1, g2)
+    # 展平为 (1815,3) 的虚拟探测点
+    probes = np.c_[xx.ravel(), yy.ravel(), zz.ravel()]
+
+    # 预测每个probe点的概率
+    p = model.predict_proba(probes)
+    # 自动找到virginica(类别2)的索引，不要硬编码下标
+    virginica_idx = np.where(model.classes_ == 2)[0][0]
+    p_virginica = p[:, virginica_idx]
+
+    # 绘制全部探测点，点颜色代表P(virginica)
+    im = ax.scatter(probes[:, 0], probes[:, 1], probes[:, 2],
+                    c=p_virginica, s=7, alpha=0.25, cmap="viridis", vmin=0, vmax=1)
+
     ax.set_xlabel("Feature 0")
     ax.set_ylabel("Feature 1")
     ax.set_zlabel("Feature 2")
+    # 添加概率颜色标尺
+    ax.figure.colorbar(im, ax=ax, shrink=0.65, label="P(virginica) at probe")
 
 
 # Task #4, slides 54–57 — optional hook for a saved-state extension
